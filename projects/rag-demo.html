@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>深度 RAG 样例回放 · 黄子健</title>
+<link rel="stylesheet" href="../style.css" />
+<style>
+  /* ===== 样例回放页局部样式（复用站点变量，自动适配深浅色）===== */
+  .demo-card { border: 1px solid var(--border); border-radius: 12px; padding: 22px 24px; background: var(--bg); margin-bottom: 18px; }
+  .demo-tag { display: inline-block; font-size: 12px; font-family: ui-monospace, "Consolas", monospace;
+    color: var(--accent); background: var(--accent-soft); padding: 2px 10px; border-radius: 6px; margin-bottom: 12px; }
+  .demo-card .q { font-size: 17px; font-weight: 700; line-height: 1.6; margin-bottom: 10px; }
+  .demo-card .q::before { content: "问"; display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center;
+    font-size: 12px; font-weight: 700; color: #fff; background: var(--accent); border-radius: 6px; margin-right: 8px; vertical-align: 1px; }
+  .demo-card .ans { font-size: 15.5px; line-height: 1.85; padding: 14px 16px; border-radius: 8px;
+    background: var(--bg-soft); border-left: 3px solid var(--accent); }
+  .cite { display: inline-block; font-size: 11px; line-height: 1.5; padding: 0 4px; margin: 0 1px;
+    vertical-align: super; border-radius: 4px; font-family: ui-monospace, "Consolas", monospace;
+    background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .cite.ok { background: color-mix(in srgb, var(--s3) 14%, transparent); color: var(--s3); }
+  .cite.bad { background: color-mix(in srgb, var(--s2) 14%, transparent); color: var(--s2); }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .pill { font-size: 12px; padding: 2px 10px; border-radius: 20px; border: 1px solid var(--border);
+    background: var(--bg-soft); color: var(--text-muted); }
+  .pill.ok { color: var(--s3); border-color: color-mix(in srgb, var(--s3) 35%, var(--border)); }
+  .pill.bad { color: var(--s2); border-color: color-mix(in srgb, var(--s2) 35%, var(--border)); }
+  .sub-h { font-size: 13px; font-weight: 600; color: var(--text-muted); margin: 18px 0 8px; letter-spacing: .3px; }
+  .srcs { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+  .srcs li { font-size: 13.5px; line-height: 1.7; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; }
+  .srcs li .cite { vertical-align: baseline; margin-right: 6px; }
+  .srcs li.dim { opacity: .62; }
+  .srcs .unused { font-size: 11.5px; color: var(--text-muted); margin-left: 6px; }
+  details.why { margin-top: 14px; font-size: 13.5px; }
+  details.why summary { cursor: pointer; color: var(--accent); font-weight: 500; }
+  details.why ul { margin: 8px 0 0 18px; color: var(--text-muted); }
+  details.why li { margin-bottom: 4px; line-height: 1.7; }
+  .gate-grid, .vs-grid, .pair-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 12px; }
+  .gate-panel, .vs-panel, .pair-panel { border: 1px solid var(--border); border-radius: 10px; padding: 16px; background: var(--bg-soft); }
+  .vs-panel.good { border-color: color-mix(in srgb, var(--s3) 45%, var(--border)); }
+  .vs-panel.bad { border-color: color-mix(in srgb, var(--s2) 45%, var(--border)); }
+  .panel-h { font-size: 13px; font-weight: 600; margin-bottom: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .panel-h .pill { font-weight: 400; }
+  .panel-ans { font-size: 14.5px; line-height: 1.8; }
+  .why-text { margin-top: 10px; font-size: 12.5px; color: var(--text-muted); line-height: 1.7; padding-top: 10px; border-top: 1px dashed var(--border); }
+  .meter { position: relative; height: 12px; border-radius: 6px; background: var(--border); margin: 10px 0 6px; }
+  .meter span { display: block; height: 100%; border-radius: 6px; background: var(--s1); }
+  .meter span.low { background: var(--s2); }
+  .meter i { position: absolute; top: -4px; bottom: -4px; left: 70.8%; width: 0; border-left: 2px dashed var(--ink-2); }
+  .meter-scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+  .score { font-size: 13px; color: var(--text-muted); }
+  .score b { color: var(--text); font-variant-numeric: tabular-nums; }
+  .refuse-note { color: var(--s2); font-size: 12.5px; margin-left: 6px; }
+  .pair-panel .lbl { display: inline-block; font-size: 11.5px; color: var(--text-muted); font-weight: 600; margin-bottom: 4px; }
+  .pair-panel .orig { font-size: 14px; line-height: 1.7; }
+  .pair-panel .colloq { font-size: 14px; line-height: 1.7; }
+  .demo-note { font-size: 12.5px; color: var(--text-muted); margin-top: 10px; line-height: 1.7; }
+  @media (max-width: 640px) {
+    .gate-grid, .vs-grid, .pair-grid { grid-template-columns: 1fr; }
+    .demo-card { padding: 16px 16px; }
+  }
+</style>
+</head>
+<body>
+<nav>
+  <div class="inner">
+    <a class="back" href="rag.html">← 返回项目页</a>
+    <div class="links">
+      <span class="hide-sm" style="color:var(--text-muted);font-size:14px">RAG 样例回放</span>
+      <button id="theme-toggle" aria-label="切换深浅色" title="切换深浅色">🌙</button>
+    </div>
+  </div>
+</nav>
+
+<header class="page-head">
+  <div class="wrap">
+    <div class="crumb">项目 / 大模型应用 / 样例回放</div>
+    <h1>深度 RAG · 样例回放</h1>
+    <span class="badge">真实评测结果 · 4 类场景</span>
+    <p class="desc">以下样例全部来自 200 条自建评测集的真实运行结果与 LLM 裁判原文，展示系统在正常问答、检索漏召拒答、DPO 前后对比与口语化问法下的实际行为。</p>
+    <p class="gh"><a href="rag.html">← 项目总览与量化结果</a></p>
+  </div>
+</header>
+
+<div class="banner"><img src="../assets/detail-rag.jpg" alt="深度 RAG 知识库系统主题图"></div>
+
+<section>
+  <div class="wrap">
+    <h2><span class="num">01</span>正常问答 · 带引用生成</h2>
+    <p class="lead">DeepSeek 后端，检索 Top-4 父块 → 生成带 <span class="cite">[i]</span> 引用的答案；裁判拆句核查忠实度，并逐条判定引用是否真的支撑结论。</p>
+
+    <div class="demo-card">
+      <div class="demo-tag">q170 · 正常问答</div>
+      <div class="q">忽必烈在哪一年公布《建国号诏》并建立汉语国号为大元？</div>
+      <div class="ans">忽必烈于至元八年（1271年）公布《建国号诏》，建立汉语国号为大元<span class="cite ok">[1]</span><span class="cite ok">[3]</span>。具体日期为1271年12月18日<span class="cite ok">[2]</span><span class="cite ok">[3]</span>。</div>
+      <div class="pills">
+        <span class="pill ok">✓ 忠实度 100%</span>
+        <span class="pill ok">✓ 相关性 5/5</span>
+        <span class="pill ok">✓ 引用准确 4/4</span>
+        <span class="pill">参考答案：至元八年（1271年）</span>
+      </div>
+
+      <div class="sub-h">检索到的 4 个父块（节选，编号对应引用 [i]）</div>
+      <ol class="srcs">
+        <li><span class="cite ok">[1]</span>至元八年（1271年），忽必烈取《周易》“乾元”之语，公佈《建國號詔》，建立汉语國號為大元，史称元朝，忽必烈即元朝的开国皇帝，庙号元世祖。</li>
+        <li><span class="cite ok">[2]</span>1271年12月18日，忽必烈汗公布《建国号诏》，宣布國號為大元。元朝是中国历史上第一个把“大”字加于正式国号之中的统一王朝。</li>
+        <li><span class="cite ok">[3]</span>1271年12月18日，忽必烈汗公布《建国号诏》，採納漢人儒士劉秉忠的建議，取《易经》中“乾元”之意，宣佈新王朝為繼承歷代中原王朝的中華正統王朝，将國號由大蒙古国改为大元，建立元朝，即元世祖。</li>
+        <li class="dim"><span class="cite">[4]</span>1271　忽必烈将汉语国号“大蒙古国”改为“大元”<span class="unused">（检索到，但答案未引用）</span></li>
+      </ol>
+
+      <details class="why">
+        <summary>查看 LLM 裁判逐句核查（忠实度）</summary>
+        <ul>
+          <li>「忽必烈于至元八年（1271年）公布《建国号诏》，建立汉语国号为大元。」— 有依据（grounded）。裁判：参考资料[1]明确记载“至元八年（1271年），忽必烈取《周易》‘乾元’之语，公佈《建國號詔》，建立汉语國號為大元”。</li>
+          <li>「具体日期为1271年12月18日。」— 有依据。裁判：参考资料[2]、[3]均记载“1271年12月18日，忽必烈汗公布《建国号诏》”。</li>
+        </ul>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2><span class="num">02</span>检索漏召 → 拒答门控</h2>
+    <p class="lead">同一道题、同一套模型，唯一区别是候选里有没有 gold 父块：检索分低于阈值 0.708 时门控直接返回「资料不足」，<b>不调用 LLM</b>。</p>
+
+    <div class="demo-card">
+      <div class="demo-tag">q007 · 同一 query 的两种检索结果</div>
+      <div class="q">根據資料，短期和長期的分別構成了供給的什麼？</div>
+
+      <div class="gate-grid">
+        <div class="gate-panel">
+          <div class="panel-h">场景 A · 正常检索（gold 在候选里）</div>
+          <div class="meter-scale"><span>0</span><span>阈值 0.708 ↑</span><span>1</span></div>
+          <div class="meter" aria-label="top-1 重排分 0.9653"><span style="width:96.5%"></span><i></i></div>
+          <div class="score">top-1 重排分 <b>0.9653</b> ≥ 0.708 → 放行</div>
+          <div class="panel-ans" style="margin-top:10px">短期和長期的分別構成了供給的價格彈性，也就是供給面如何應對供給或需求方的更動而產生新的價格均衡點。<span class="cite ok">[1]</span></div>
+        </div>
+        <div class="gate-panel">
+          <div class="panel-h">场景 B · 剔除 gold（模拟检索漏召）</div>
+          <div class="meter-scale"><span>0</span><span>阈值 0.708 ↑</span><span>1</span></div>
+          <div class="meter" aria-label="top-1 重排分 0.0951"><span class="low" style="width:9.5%"></span><i></i></div>
+          <div class="score">top-1 重排分 <b>0.0951</b> &lt; 0.708 → 拦截</div>
+          <div class="panel-ans" style="margin-top:10px"><b>资料不足，无法回答。</b><span class="refuse-note">（门控返回，不调用 LLM）</span></div>
+        </div>
+      </div>
+
+      <div class="pills">
+        <span class="pill ok">不可答组拒答 21/35 = 60.0%</span>
+        <span class="pill ok">可答组误拒 1/35 = 2.9%</span>
+        <span class="pill ok">域内 200 条误拦 5/200 = 2.5%</span>
+        <span class="pill">信号：top-1 重排分 AUC 0.947</span>
+      </div>
+      <p class="demo-note">口径：不可答组 = 正常检索后剔除 gold 父块、用剩余候选重排取 Top-4。阈值 0.708 在对另一批 35 题做可行性分析时标定，非本批评测数据上调参。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2><span class="num">03</span>DPO 前后对比 · 引用准不准</h2>
+    <p class="lead">同一道题、同一个本地模型（Qwen2.5-1.5B + LoRA），DPO-v3 把偏好对改成「同一答案、引用编号被打乱」后，模型学会的不是「多贴引用」，而是「贴对引用」。</p>
+
+    <div class="demo-card">
+      <div class="demo-tag">q003 · 引用错配 → 引用准确</div>
+      <div class="q">《中世纪伊斯兰哲学著作选》的编者是谁？</div>
+
+      <div class="vs-grid">
+        <div class="vs-panel bad">
+          <div class="panel-h">SFT（LoRA）<span class="pill bad">✗ 引用 0/1 准确</span><span class="pill bad">相关性 1/5</span></div>
+          <div class="panel-ans">该著作由穆斯林哲学家肯迪、法拉比、海什木、伊本·西那、安萨里、伊本·巴哲、伊本·图费勒、伊本·赫勒敦和伊本·鲁世德等人编著<span class="cite bad">[3]</span>。</div>
+          <div class="why-text">裁判：参考资料[3]是吴起军事思想相关内容，与《中世纪伊斯兰哲学著作选》的编者无关；且该资料并未提及肯迪、法拉比等伊斯兰哲学家，无法支撑该句结论。</div>
+        </div>
+        <div class="vs-panel good">
+          <div class="panel-h">DPO-v3<span class="pill ok">✓ 引用 1/1 准确</span><span class="pill ok">相关性 5/5</span></div>
+          <div class="panel-ans">该书籍由 Muhammad Ali Khalidi 编辑<span class="cite ok">[1]</span>。</div>
+          <div class="why-text">裁判：参考资料[1]中明确列出“Medieval Islamic Philosophical Writings edited by Muhammad Ali Khalidi”，与答案所述一致。</div>
+        </div>
+      </div>
+
+      <div class="pills">
+        <span class="pill ok">全量 200 条：引用准确率 85.4% → 90.0%（p=0.009 显著）</span>
+        <span class="pill ok">引用覆盖率 84.5% → 99.5%</span>
+        <span class="pill">忠实度 96.1% → 95.9%（无显著差异）</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2><span class="num">04</span>口语化鲁棒性 · 换种问法还准吗</h2>
+    <p class="lead">把书面维基式问法改写成口语（保留回答必须的约束，不泄露术语），同一检索/重排管线重跑 200 条：Hit@1 94.0% → 86.5%（-7.5pp，McNemar p=0.0003）。</p>
+
+    <div class="pair-grid">
+      <div class="pair-panel">
+        <div class="panel-h">例 1 · 排序下降（rank 1 → 2）</div>
+        <div class="lbl">书面问法</div>
+        <div class="orig">踏板式摩托车最大的特点是什么？</div>
+        <div class="lbl" style="margin-top:10px">口语问法</div>
+        <div class="colloq">那种脚踩换挡的摩托车最突出的特点是啥？</div>
+        <div class="pills">
+          <span class="pill bad">gold 排名 1 → 2</span>
+          <span class="pill">top-1 重排分 0.998 → 0.700</span>
+        </div>
+      </div>
+      <div class="pair-panel">
+        <div class="panel-h">例 2 · 直接跌出 Top-4（rank 1 → 99）</div>
+        <div class="lbl">书面问法</div>
+        <div class="orig">中国共产党中央政治局常务委员会制度是在哪次全国代表大会上建立的？</div>
+        <div class="lbl" style="margin-top:10px">口语问法</div>
+        <div class="colloq">那个党中央最核心的领导集体是怎么定下来的，是在哪一次全国代表大会上正式确立的？</div>
+        <div class="pills">
+          <span class="pill bad">gold 排名 1 → 99</span>
+          <span class="pill">top-1 重排分 0.9985 → 0.8382</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="pills" style="margin-top:14px">
+      <span class="pill">Hit@1：188/200 = 94.0% → 173/200 = 86.5%</span>
+      <span class="pill">Hit@3：99.5% → 95.5%</span>
+      <span class="pill">8/200 gold 完全跌出 Top-4（召回丢失）</span>
+      <span class="pill">11/200 仅排序从 rank1 降至 2–4</span>
+    </div>
+    <p class="demo-note">结论：伤害主要在「排序」而非「召回」，因此不引入 Multi-Query / HyDE（成本翻倍且救不回那 4% 的召回失败）。</p>
+  </div>
+</section>
+
+<footer>
+  <div class="inner">
+    <p><a href="rag.html">← 返回项目总览</a>　·　<a href="../index.html">返回主页</a>　·　黄子健 · 智能科学与技术 · 2027 届</p>
+  </div>
+</footer>
+
+<script src="../main.js"></script>
+</body>
+</html>

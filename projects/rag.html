@@ -22,45 +22,46 @@
     <div class="crumb">项目 / 大模型应用</div>
     <h1>深度 RAG 知识库问答系统</h1>
     <span class="badge">大模型 / 检索增强生成</span>
-    <p class="desc">对标工业级的检索增强生成系统，走通「多格式解析 → 父子分块 → 混合检索 → 重排 → 带引用生成 → 流式服务」完整链路，解决检索不准、上下文不完整、大模型幻觉三大痛点。</p>
+    <p class="desc">从零实现、对标工业级的检索增强生成系统：走通「多格式解析 → 父子分块 → 混合检索 → 重排 → 拒答门控 → 带引用生成 → 流式服务」完整链路，并用 200 条语义级评测集 + 显著性检验逐项验证每个设计。</p>
     <div class="stack">
       <span class="t">Python</span><span class="t">FastAPI + SSE</span><span class="t">BGE-M3</span>
       <span class="t">自实现 BM25</span><span class="t">RRF</span><span class="t">Cross-Encoder 重排</span>
       <span class="t">FAISS / Milvus</span><span class="t">父子分块</span><span class="t">DeepSeek</span>
+      <span class="t">LoRA / DPO</span><span class="t">LLM-as-judge</span>
     </div>
-    <p class="gh"><a href="https://github.com/curtain-shadow/rag-kb" target="_blank" rel="noopener">GitHub 仓库 ↗</a></p>
+    <p class="gh"><a href="rag-demo.html">样例回放 →</a>&nbsp;&nbsp;<a href="https://github.com/curtain-shadow/rag-kb" target="_blank" rel="noopener">GitHub 仓库 ↗</a></p>
   </div>
 </header>
 
 <div class="banner"><img src="../assets/detail-rag.jpg" alt="深度 RAG 知识库系统主题图"></div>
 
-
 <section>
   <div class="wrap">
     <h2><span class="num">01</span>核心亮点</h2>
     <ul class="highlights">
-      <li>自实现 BM25 稀疏检索（jieba 分词 + 倒排索引）+ BGE-M3 稠密向量双路召回，RRF 倒数排名融合，兼顾语义泛化与精确关键词匹配</li>
-      <li>父子分块（子块 512 检索 / 父块 1536 喂 LLM）+ Cross-Encoder 精排 top-k，兼顾「检得准」与「答得全」</li>
-      <li>稠密后端 faiss → Milvus 可切换，小语料下两后端 Top5 命中与余弦分数逐位一致、无召回损失</li>
-      <li>FastAPI + SSE 流式问答 + 全链路耗时 trace；LLM 带引用生成（句末标 [1][2]，资料不足不编造）</li>
+      <li>自实现 BM25（jieba 分词 + 倒排索引）+ BGE-M3 稠密向量双路召回，<b>RRF 倒数排名融合</b>，父块去重后交 <b>Cross-Encoder</b> 精排 top-4</li>
+      <li><b>200 条语义级评测集</b>（每条带参考答案 + gold 父块）+ 自实现 LLM-as-judge：检索 Hit@1 <b>94.0%</b>、忠实度 <b>99.8%</b>、引用准确率 <b>98.1%</b></li>
+      <li><b>检索侧拒答门控</b>：以 top-1 重排分为置信度信号（AUC 0.947，阈值 0.708），不可答拒答 60%、域内误拦仅 2.5%——零训练、命中时不调用 LLM</li>
+      <li><b>LoRA 微调 Qwen2.5-1.5B</b>（手写训练循环，1.18% 可训练参数、8GB 卡峰值 5.2GB）：教会本地模型带引用作答（覆盖率 0.5%→84.5%）；<b>DPO-v3</b> 把引用准确率从 85.4% 提到 90.0%（p=0.009）</li>
+      <li>域外泛化（新闻语料）、口语化鲁棒性、C-MTEB 公开基准对齐（T2Retrieval NDCG@10 0.811）与本地 GGUF 部署（70 tok/s）均有独立验证</li>
     </ul>
   </div>
 </section>
 
 <section>
   <div class="wrap">
-    <h2><span class="num">02</span>量化结果</h2>
-    <p class="lead">自建 20 条语义级 ground truth 测试集，Hit Rate@k 评测；消融实验量化各模块收益。</p>
+    <h2><span class="num">02</span>检索与端到端评测</h2>
+    <p class="lead">评测集在中文维基语料（1822 父块 / 263 万字）上自建，共 200 条，每条带参考答案与 gold 父块；端到端指标由 LLM-as-judge 拆句逐条判定，3 次运行取均值 ± 标准差。</p>
     <div class="stats">
-      <div class="stat"><div class="v">80<span class="u">%</span></div><div class="k">Hit@1（混合+重排）</div></div>
-      <div class="stat"><div class="v">100<span class="u">%</span></div><div class="k">Hit@3（混合+重排）</div></div>
-      <div class="stat"><div class="v">~100<span class="u">ms</span></div><div class="k">检索耗时</div></div>
-      <div class="stat"><div class="v">~900<span class="u">ms</span></div><div class="k">重排耗时</div></div>
+      <div class="stat"><div class="v">94.0<span class="u">%</span></div><div class="k">检索 Hit@1（200 条）</div></div>
+      <div class="stat"><div class="v">99.8<span class="u">%</span></div><div class="k">忠实度 Faithfulness</div></div>
+      <div class="stat"><div class="v">98.1<span class="u">%</span></div><div class="k">引用准确率（795/810）</div></div>
+      <div class="stat"><div class="v">4.94<span class="u">/5</span></div><div class="k">答案相关性</div></div>
     </div>
 
     <figure class="viz">
-      <figcaption>消融实验 —— 混合检索与重排对 Hit Rate 的贡献（Hit@k）</figcaption>
-      <svg viewBox="0 0 640 360" role="img" aria-label="RAG 消融实验 Hit Rate 柱状图">
+      <figcaption>检索消融 —— 各模块对 Hit Rate 的贡献（200 条评测集）</figcaption>
+      <svg viewBox="0 0 640 360" role="img" aria-label="RAG 检索消融实验 Hit Rate 柱状图">
         <line x1="48" y1="320" x2="632" y2="320" stroke="var(--axis)" stroke-width="1.5"/>
         <line x1="48" y1="249" x2="632" y2="249" stroke="var(--grid)"/>
         <line x1="48" y1="178" x2="632" y2="178" stroke="var(--grid)"/>
@@ -72,21 +73,21 @@
         <text x="40" y="111" text-anchor="end" font-size="12" fill="var(--muted)">75</text>
         <text x="40" y="40" text-anchor="end" font-size="12" fill="var(--muted)">100</text>
 
-        <!-- full：Hit@1 80 / Hit@3 100 -->
-        <rect x="93"  y="92.8"  width="50" height="227.2" rx="4" fill="var(--s1)"><title>full · Hit@1 = 80%</title></rect>
-        <rect x="157" y="36"    width="50" height="284"   rx="4" fill="var(--s2)"><title>full · Hit@3 = 100%</title></rect>
-        <text x="118" y="84.8" text-anchor="middle" font-size="12" fill="var(--ink)">80</text>
-        <text x="182" y="28"   text-anchor="middle" font-size="12" fill="var(--ink)">100</text>
-        <!-- dense-only：Hit@1 70 / Hit@3 95 -->
-        <rect x="263" y="121.2" width="50" height="198.8" rx="4" fill="var(--s1)"><title>dense-only · Hit@1 = 70%</title></rect>
-        <rect x="327" y="50.2"  width="50" height="269.8" rx="4" fill="var(--s2)"><title>dense-only · Hit@3 = 95%</title></rect>
-        <text x="288" y="113.2" text-anchor="middle" font-size="12" fill="var(--ink)">70</text>
-        <text x="352" y="42.2"  text-anchor="middle" font-size="12" fill="var(--ink)">95</text>
-        <!-- no-rerank：Hit@1 65 / Hit@3 100 -->
-        <rect x="433" y="135.4" width="50" height="184.6" rx="4" fill="var(--s1)"><title>no-rerank · Hit@1 = 65%</title></rect>
-        <rect x="497" y="36"    width="50" height="284"   rx="4" fill="var(--s2)"><title>no-rerank · Hit@3 = 100%</title></rect>
-        <text x="458" y="127.4" text-anchor="middle" font-size="12" fill="var(--ink)">65</text>
-        <text x="522" y="28"    text-anchor="middle" font-size="12" fill="var(--ink)">100</text>
+        <!-- full：Hit@1 94.0 / Hit@3 99.5 -->
+        <rect x="93"  y="53.04" width="50" height="266.96" rx="4" fill="var(--s1)"><title>full · Hit@1 = 94.0%</title></rect>
+        <rect x="157" y="37.42" width="50" height="282.58" rx="4" fill="var(--s2)"><title>full · Hit@3 = 99.5%</title></rect>
+        <text x="118" y="45.04" text-anchor="middle" font-size="12" fill="var(--ink)">94.0</text>
+        <text x="182" y="29.42" text-anchor="middle" font-size="12" fill="var(--ink)">99.5</text>
+        <!-- dense-only：Hit@1 84.5 / Hit@3 94.0 -->
+        <rect x="263" y="80.02" width="50" height="239.98" rx="4" fill="var(--s1)"><title>dense-only · Hit@1 = 84.5%</title></rect>
+        <rect x="327" y="53.04" width="50" height="266.96" rx="4" fill="var(--s2)"><title>dense-only · Hit@3 = 94.0%</title></rect>
+        <text x="288" y="72.02" text-anchor="middle" font-size="12" fill="var(--ink)">84.5</text>
+        <text x="352" y="45.04" text-anchor="middle" font-size="12" fill="var(--ink)">94.0</text>
+        <!-- no-rerank：Hit@1 80.0 / Hit@3 92.5 -->
+        <rect x="433" y="92.8"  width="50" height="227.2"  rx="4" fill="var(--s1)"><title>no-rerank · Hit@1 = 80.0%</title></rect>
+        <rect x="497" y="57.3"  width="50" height="262.7"  rx="4" fill="var(--s2)"><title>no-rerank · Hit@3 = 92.5%</title></rect>
+        <text x="458" y="84.8"  text-anchor="middle" font-size="12" fill="var(--ink)">80.0</text>
+        <text x="522" y="49.3"  text-anchor="middle" font-size="12" fill="var(--ink)">92.5</text>
 
         <text x="118" y="340" text-anchor="middle" font-size="12.5" fill="var(--ink-2)">full</text>
         <text x="288" y="340" text-anchor="middle" font-size="12.5" fill="var(--ink-2)">dense-only</text>
@@ -99,11 +100,21 @@
     </figure>
 
     <table class="tbl">
-      <thead><tr><th>配置</th><th>Hit@1</th><th>Hit@3</th><th>结论</th></tr></thead>
+      <thead><tr><th>检索配置</th><th>Hit@1</th><th>Hit@3</th><th>Hit@4</th><th>结论</th></tr></thead>
       <tbody>
-        <tr><td>full（混合 + 重排）</td><td>80%</td><td>100%</td><td>基准</td></tr>
-        <tr><td>dense-only（去 BM25）</td><td>70%</td><td>95%</td><td>BM25 补召回 Hit@3 +5pp</td></tr>
-        <tr><td>no-rerank（去重排）</td><td>65%</td><td>100%</td><td>重排提精度 Hit@1 +15pp</td></tr>
+        <tr><td>full（BM25 + 稠密 + RRF + 重排）</td><td>94.0%</td><td>99.5%</td><td>99.5%</td><td>基准</td></tr>
+        <tr><td>dense-only（仅稠密向量）</td><td>84.5%</td><td>94.0%</td><td>95.0%</td><td>去 BM25，重排价值 +9.5pp</td></tr>
+        <tr><td>no-rerank（去 Cross-Encoder）</td><td>80.0%</td><td>92.5%</td><td>95.5%</td><td>重排是精度主力：Hit@1 +14pp</td></tr>
+      </tbody>
+    </table>
+
+    <table class="tbl">
+      <thead><tr><th>端到端指标（DeepSeek 生成，200 条 × 3 次）</th><th>分数</th><th>口径</th></tr></thead>
+      <tbody>
+        <tr><td>忠实度 Faithfulness</td><td>99.8% ± 0.3%</td><td>有依据陈述 / 总陈述（拆句逐条判定）</td></tr>
+        <tr><td>答案相关性 Answer Relevance</td><td>4.94 ± 0.01 / 5</td><td>对照参考答案 1–5 分</td></tr>
+        <tr><td>引用准确率 Citation Precision</td><td>98.1% ± 0.4%</td><td>准确引用 / 总引用 = 795/810</td></tr>
+        <tr><td>引用覆盖率 Citation Coverage</td><td>99.8% ± 0.3%</td><td>含引用答案 / 总答案</td></tr>
       </tbody>
     </table>
   </div>
@@ -111,7 +122,85 @@
 
 <section>
   <div class="wrap">
-    <h2><span class="num">03</span>系统链路</h2>
+    <h2><span class="num">03</span>拒答门控与模型微调</h2>
+    <p class="lead">检索漏召时正确行为是明说「资料不足」。对比「负样本训练教模型拒答」与「检索侧门控」两条路线：同一批 35 条真不可答 + 35 条可答对照（配对）。</p>
+
+    <figure class="viz">
+      <figcaption>拒答方案对比 —— 不可答组拒答率 vs 可答组误拒率（同池 35 + 35 题）</figcaption>
+      <svg viewBox="0 0 640 360" role="img" aria-label="拒答方案对比柱状图">
+        <line x1="48" y1="320" x2="632" y2="320" stroke="var(--axis)" stroke-width="1.5"/>
+        <line x1="48" y1="249" x2="632" y2="249" stroke="var(--grid)"/>
+        <line x1="48" y1="178" x2="632" y2="178" stroke="var(--grid)"/>
+        <line x1="48" y1="107" x2="632" y2="107" stroke="var(--grid)"/>
+        <line x1="48" y1="36" x2="632" y2="36" stroke="var(--grid)"/>
+        <text x="40" y="324" text-anchor="end" font-size="12" fill="var(--muted)">0</text>
+        <text x="40" y="253" text-anchor="end" font-size="12" fill="var(--muted)">25</text>
+        <text x="40" y="182" text-anchor="end" font-size="12" fill="var(--muted)">50</text>
+        <text x="40" y="111" text-anchor="end" font-size="12" fill="var(--muted)">75</text>
+        <text x="40" y="40" text-anchor="end" font-size="12" fill="var(--muted)">100</text>
+
+        <!-- SFT：0 / 0 -->
+        <text x="96"  y="314" text-anchor="middle" font-size="12" fill="var(--ink)">0</text>
+        <text x="146" y="314" text-anchor="middle" font-size="12" fill="var(--ink)">0</text>
+        <!-- SFT+P2c：57.1 / 2.9 -->
+        <rect x="220" y="157.84" width="44" height="162.16" rx="4" fill="var(--s1)"><title>SFT+P2c · 拒答率 = 57.1%</title></rect>
+        <rect x="270" y="311.76" width="44" height="8.24"  rx="2" fill="var(--s2)"><title>SFT+P2c · 误拒率 = 2.9%</title></rect>
+        <text x="242" y="149.84" text-anchor="middle" font-size="12" fill="var(--ink)">57.1</text>
+        <text x="292" y="303.76" text-anchor="middle" font-size="12" fill="var(--ink)">2.9</text>
+        <!-- SFT+P2d：100 / 22.9 -->
+        <rect x="366" y="36"     width="44" height="284"    rx="4" fill="var(--s1)"><title>SFT+P2d · 拒答率 = 100%</title></rect>
+        <rect x="416" y="254.96" width="44" height="65.04"  rx="4" fill="var(--s2)"><title>SFT+P2d · 误拒率 = 22.9%</title></rect>
+        <text x="388" y="28"     text-anchor="middle" font-size="12" fill="var(--ink)">100</text>
+        <text x="438" y="246.96" text-anchor="middle" font-size="12" fill="var(--ink)">22.9</text>
+        <!-- SFT+门控：60.0 / 2.9 -->
+        <rect x="512" y="149.6"  width="44" height="170.4" rx="4" fill="var(--s1)"><title>SFT+检索门控 · 拒答率 = 60.0%</title></rect>
+        <rect x="562" y="311.76" width="44" height="8.24"  rx="2" fill="var(--s2)"><title>SFT+检索门控 · 误拒率 = 2.9%</title></rect>
+        <text x="534" y="141.6"  text-anchor="middle" font-size="12" fill="var(--ink)">60.0</text>
+        <text x="584" y="303.76" text-anchor="middle" font-size="12" fill="var(--ink)">2.9</text>
+
+        <text x="121" y="340" text-anchor="middle" font-size="12.5" fill="var(--ink-2)">SFT</text>
+        <text x="267" y="340" text-anchor="middle" font-size="12.5" fill="var(--ink-2)">+P2c</text>
+        <text x="413" y="340" text-anchor="middle" font-size="12.5" fill="var(--ink-2)">+P2d</text>
+        <text x="559" y="340" text-anchor="middle" font-size="12.5" fill="var(--ink-2)">+ 检索门控</text>
+      </svg>
+      <div class="legend">
+        <span class="li"><span class="sw" style="background:var(--s1)"></span>不可答组拒答率</span>
+        <span class="li"><span class="sw" style="background:var(--s2)"></span>可答组误拒率</span>
+      </div>
+    </figure>
+
+    <table class="tbl">
+      <thead><tr><th>方案</th><th>不可答组拒答</th><th>可答组误拒</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>SFT（LoRA 基线）</td><td>0 / 35 = 0.0%</td><td>0 / 35 = 0.0%</td><td>从不拒答</td></tr>
+        <tr><td>SFT + P2c（16.7% 同域负样本）</td><td>57.1%</td><td>2.9%</td><td>需重训；域内 60 条误拒 6.7%</td></tr>
+        <tr><td>SFT + P2d（31% 负样本）</td><td>100%</td><td>22.9%</td><td>拒答率换作答意愿，打崩可答题</td></tr>
+        <tr><td><b>SFT + 检索门控（零训练）</b></td><td><b>60.0%</b></td><td><b>2.9%</b></td><td>top-1 重排分 AUC 0.947，阈值 0.708；域内 200 条误拦 2.5%，命中时不调用 LLM</td></tr>
+      </tbody>
+    </table>
+
+    <table class="tbl">
+      <thead><tr><th>生成后端（同一 200 条评测集）</th><th>忠实度</th><th>相关性 /5</th><th>引用准确率</th><th>引用覆盖率</th></tr></thead>
+      <tbody>
+        <tr><td>DeepSeek（云端）</td><td>99.5%</td><td>4.96</td><td>97.9%</td><td>100%</td></tr>
+        <tr><td>Qwen2.5-1.5B 基座</td><td>86.7%</td><td>4.38</td><td>—</td><td>0.5%</td></tr>
+        <tr><td>Qwen2.5-1.5B + LoRA（SFT）</td><td>96.1%</td><td>4.53</td><td>85.4%</td><td>84.5%</td></tr>
+        <tr><td>Qwen2.5-1.5B + LoRA + DPO-v3</td><td>95.9%</td><td>4.47</td><td><b>90.0%</b>（p=0.009）</td><td>99.5%</td></tr>
+        <tr><td>Qwen2.5-1.5B GGUF fp16（llama.cpp）</td><td>90.3%</td><td>4.43</td><td>—</td><td>0.5%</td></tr>
+      </tbody>
+    </table>
+
+    <ul class="highlights" style="margin-top:18px">
+      <li><b>域外泛化</b>：换新闻语料（50 条）后 LoRA 引用准确率 91.1%、DPO-v3 94.0%，未见域外退化；检索 Hit@1 96% 稳定</li>
+      <li><b>口语化鲁棒性</b>：口语问法 Hit@1 94.0% → 86.5%（-7.5pp，McNemar p=0.0003）；伤害集中在排序而非召回（gold 跌出 top-4 仅 8/200）→ 不引入 Multi-Query/HyDE</li>
+      <li><b>公开基准对齐</b>：C-MTEB T2Retrieval NDCG@10 0.811、DuRetrieval 0.840；本地 GGUF 部署 70 tok/s、零改动接入 OpenAI 兼容接口</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2><span class="num">04</span>系统链路</h2>
     <p class="lead">完整检索增强链路（架构示意）：</p>
     <div class="flow">
       <span class="node"><b>多格式解析</b></span><span class="arrow">→</span>
@@ -119,6 +208,7 @@
       <span class="node"><b>BGE-M3 向量化</b><br/>+ BM25 索引</span><span class="arrow">→</span>
       <span class="node"><b>混合检索</b><br/>RRF 融合</span><span class="arrow">→</span>
       <span class="node"><b>Cross-Encoder 重排</b></span><span class="arrow">→</span>
+      <span class="node"><b>拒答门控</b><br/>top-1 分数</span><span class="arrow">→</span>
       <span class="node"><b>LLM 带引用生成</b><br/>SSE 流式</span>
     </div>
   </div>
